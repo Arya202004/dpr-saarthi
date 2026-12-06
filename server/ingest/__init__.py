@@ -16,7 +16,9 @@ def ingest_file(path, name=None, progress=None, use_cache=True):
     cache = config.STORE / "ingest" / f"{did}.json.gz"
     if use_cache and cache.exists():
         with gzip.open(cache, "rt", encoding="utf8") as f:
-            return json.load(f)
+            doc = json.load(f)
+        doc["path"] = str(path)   # a cached ingest may come from another machine or folder; always point at the file we were given
+        return doc
     ext = path.suffix.lower()
     if ext == ".pdf": doc = ingest_pdf(path, name, progress)
     elif ext == ".docx": doc = ingest_docx(path, name, progress)
