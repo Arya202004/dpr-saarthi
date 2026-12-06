@@ -1,0 +1,16 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(); errs = []; pg = b.new_page(viewport={"width":1440,"height":900}); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto("http://localhost:8099"); pg.wait_for_selector(".lvl")
+    pg.click(".langtog button:has-text('हिन्दी')"); pg.wait_for_timeout(600); pg.screenshot(path="shots/90_login_hi.png")
+    pg.locator(".lvl").nth(0).click(); pg.click(".logincard button:has-text('प्रबंधक')"); pg.fill(".logincard input", "ए. कुमार"); pg.click(".logincard button:has-text('साइन इन करें')"); pg.wait_for_selector(".whoami")
+    pg.wait_for_timeout(800); pg.screenshot(path="shots/91_home_hi.png")
+    pg.locator("input[type=file]").nth(0).set_input_files("testdata/target/nh753b_dpr.pdf"); pg.locator("input[type=file]").nth(1).set_input_files("testdata/support/schedA.pdf"); pg.wait_for_timeout(500)
+    pg.click(".btn:has-text('DPR का विश्लेषण करें')"); pg.wait_for_selector("text=IRC / MoRTH आधारित सत्यापन का परिणाम", timeout=300000); pg.wait_for_timeout(1500); pg.screenshot(path="shots/92_result_hi.png")
+    print("package line:", pg.locator("text=/पैकेज/").first.inner_text()[:140])
+    pg.click(".nav >> text=समीक्षा पुस्तकालय"); pg.wait_for_timeout(2500); pg.screenshot(path="shots/93_lib_hi.png", full_page=True)
+    print("schedule chip in library:", pg.locator("text=schedA.pdf").count())
+    pg.click(".nav >> text=समीक्षा रिपोर्ट"); pg.wait_for_timeout(2500); pg.screenshot(path="shots/94_report_hi.png", full_page=True)
+    pg.click(".nav >> text=अनुमोदन डैशबोर्ड"); pg.wait_for_timeout(3500); pg.screenshot(path="shots/95_dash_hi.png", full_page=True)
+    pg.click(".langtog button:has-text('English')"); pg.wait_for_timeout(800); print("back to English:", pg.locator(".nav").inner_text().replace("\n"," | "), "| title attr ok:", pg.title())
+    print("errors", errs); b.close()

@@ -1,0 +1,16 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1440, "height": 900}); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto("http://localhost:8099"); pg.wait_for_timeout(1000); pg.screenshot(path="shots/30_home.png")
+    print("nav:", pg.locator(".nav button").all_inner_texts(), "| gemini mentions:", pg.locator("text=/gemini/i").count(), "| hackathon:", pg.locator("text=/hackathon/i").count())
+    pg.set_input_files("input[type=file]", "testdata/target/nh753b_dpr.pdf"); pg.screenshot(path="shots/31_selected.png"); pg.click("text=Analyse DPR")
+    pg.wait_for_selector("text=Observations by severity", timeout=240000); pg.wait_for_timeout(800); pg.screenshot(path="shots/32_review.png")
+    pg.click("button:has-text('Supporting documents')"); pg.locator(".grid.g3 > .card").nth(1).locator("input[type=file]").set_input_files("testdata/support/schedA.pdf"); pg.locator(".grid.g3 > .card").nth(1).locator(".tag").first.wait_for(timeout=120000)
+    pg.click("button:has-text('Review Library')"); pg.wait_for_timeout(800); pg.screenshot(path="shots/33_library.png"); print("library rows", pg.locator(".finding").count())
+    pg.locator(".finding").first.click(); pg.wait_for_selector("text=Observations by severity", timeout=20000)
+    pg.click(".nav >> text=Home"); pg.wait_for_timeout(600); print("recent rows", pg.locator(".finding").count())
+    pg.click(".nav >> text=Standards"); pg.wait_for_timeout(600); pg.screenshot(path="shots/34_standards.png")
+    pg.click("button:has-text('IRC / MoRTH requirements')"); pg.wait_for_timeout(500); print("tpl", pg.locator("text=Download the template").count())
+    pg.click("button:has-text('Analysis engines')"); pg.wait_for_timeout(500)
+    pg.click("button:has-text('Help')"); pg.click(".faqchips button >> nth=2"); pg.wait_for_timeout(500); pg.fill(".faqin input", "how does approval work"); pg.press(".faqin input", "Enter"); pg.wait_for_timeout(700); pg.screenshot(path="shots/35_faq.png")
+    print("bubbles", pg.locator(".bub").all_inner_texts()[-3:]); print("errors", errs); b.close()

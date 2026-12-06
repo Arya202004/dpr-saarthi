@@ -1,0 +1,15 @@
+# Gap analysis against the notice (status after this iteration)
+
+| Requirement | Gap found | Action taken | Residual limitation |
+|---|---|---|---|
+| Link every observation to document, chapter, page, table/drawing ref, extracted value, code clause, action | Chapter/section and drawing reference were missing; clause was often only "reference DPR" | Evidence now carries chapter, section, printed page, table caption, drawing no./rev/scale; clause note records the IRC/MoRTH codes the reference DPR cites on the benchmark page; Evidence register + XLSX columns | Clause numbers are only as precise as the text of the reference / officer-supplied packs; no official IRC clause library is bundled (none was supplied to us) |
+| Severity (Critical/Major/Minor/Advisory) | Definitions and rationale not visible | Definitions in Review Desk; every observation has a "Why this severity" statement | Severity rules are heuristic and tunable per profile (`severity_overrides`); not calibrated on a labelled set |
+| Content confined to sources | Evidence quotes were not machine-checked | Provenance guard re-finds each quote on the cited page; unmatched evidence is flagged and confidence reduced; Gemini output passes a number-grounding guard | Calculation-derived observations have no source quote (marked "derived by calculation") |
+| Assist, not replace | – | Already marked "For officer review"; officer confirm/dismiss; approval routing | – |
+| i. Extraction (reports, schedules, tables, drawings, GADs, BOQs, estimates) | No place to see what had been extracted; GADs not named | New *Extracted data* tab (parameters, tables, structure register, BOQ totals, drawing sheets, code citations, chapters) + XLSX; GADs accepted under Drawings | Drawing content is read from title blocks / text layers and OCR; no vector geometry or dimension reading from CAD |
+| ii. Technical validation incl. geometric parameters | No geometry maths | Curve-table check L = πRΔ/180; parameter/table/rule checks vs reference; code-edition catalogue; officer packs | Geometric limits from IRC (min radius, SSD, gradients) are enforced only if supplied in a pack or present in the reference DPR |
+| iii. Schedule validation (chainages, structures, dimensions) | Dimensions were not compared | New cross-dimension check: structures matched by type and chainage (±20 m), shared dimension columns compared; extents, counts, drift, costs already covered | Header-based matching can miss unusual table layouts |
+| iv. Completeness & consistency | Blank cells and open items not detected | Blank-cell and TBD/TBC detection added to existing structure/inventory/placeholder checks | Heuristic; Minor severity |
+| v. Structured observation generation | – | JSON / XLSX / DOCX with evidence, requirement, action, confidence | Gemini-written explanations untested with a live key |
+
+Not solved (declared): official IRC/MoRTH text library; live Gemini validation; formal precision/recall study; CAD/KMZ geometry; multi-user authentication (approval uses a role selector).

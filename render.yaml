@@ -1,0 +1,12 @@
+﻿services:
+  - type: web
+    name: dpr-saarthi
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -w 1 --threads 8 -t 300 -b 0.0.0.0:$PORT server.app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: GEMINI_API_KEY
+        sync: false

@@ -1,0 +1,12 @@
+flask
+pdfplumber
+pypdfium2
+opencv-python-headless
+numpy
+pillow
+openpyxl
+python-docx
+python-pptx
+requests
+pytesseract   # optional (needs tesseract binary) for scanned pages
+gunicorn
