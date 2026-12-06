@@ -147,6 +147,9 @@ def process_pages(path, page_nos, do_cv=True):
     import pdfplumber, os
     out = []
     big = os.path.getsize(path) > BIG_BYTES
+    if not big:
+        try: pdfplumber.open(path).close()
+        except Exception: big = True          # pdfminer cannot parse this file (e.g. malformed dictionary); read it with pdfium instead
     if big:
         import pypdfium2 as pdfium
         pdoc = pdfium.PdfDocument(path)
@@ -247,9 +250,13 @@ def process_pages(path, page_nos, do_cv=True):
 
 def ingest_pdf(path, name, progress=None, do_cv=True):
     import pdfplumber
-    with pdfplumber.open(path) as pdf:
-        npages = len(pdf.pages)
-        meta = {k: str(v) for k, v in (pdf.metadata or {}).items() if k in ("Title", "Author", "Creator", "Producer", "CreationDate", "ModDate")}
+    try:
+        with pdfplumber.open(path) as pdf:
+            npages = len(pdf.pages)
+            meta = {k: str(v) for k, v in (pdf.metadata or {}).items() if k in ("Title", "Author", "Creator", "Producer", "CreationDate", "ModDate")}
+    except Exception:
+        import pypdfium2 as pdfium
+        _d = pdfium.PdfDocument(str(path)); npages = len(_d); meta = {}; _d.close()
     nos = list(range(1, npages + 1))
     cv_pages = set(nos) if npages <= config.CV_MAX_PAGES else set(nos[:: max(1, npages // config.CV_MAX_PAGES)])
     chunks = [nos[i:i + 6] for i in range(0, npages, 6)]
