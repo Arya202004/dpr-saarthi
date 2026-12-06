@@ -1,4 +1,4 @@
-"""Central configuration. Everything is overridable by environment variables so the demo
+﻿"""Central configuration. Everything is overridable by environment variables so the demo
 machine needs no code changes."""
 import os, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -6,8 +6,8 @@ STORE = pathlib.Path(os.environ.get("GUARDIAN_STORE", ROOT / "store"))
 for d in ("uploads", "ingest", "profiles", "runs", "cache"):
     (STORE / d).mkdir(parents=True, exist_ok=True)
 
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-GEMINI_FALLBACK_MODELS = [m for m in os.environ.get("GEMINI_FALLBACKS", "gemini-2.5-flash-lite,gemini-2.0-flash").split(",") if m]
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_FALLBACK_MODELS = [m for m in os.environ.get("GEMINI_FALLBACKS", "gemini-flash-lite-latest,gemini-3.1-flash-lite").split(",") if m]
 GEMINI_RPM = int(os.environ.get("GEMINI_RPM", "10"))          # free tier friendly
 GEMINI_CALL_BUDGET = int(os.environ.get("GEMINI_CALL_BUDGET", "60"))  # per job
 MOCK_LLM = os.environ.get("GUARDIAN_MOCK_LLM", "") == "1"      # offline test double
