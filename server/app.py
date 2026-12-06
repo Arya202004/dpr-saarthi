@@ -17,7 +17,7 @@ ensure_baseline()
 def _nocache(r):
     if not request.path.startswith("/api/"): r.headers["Cache-Control"] = "no-store"
     return r
-app.config["MAX_CONTENT_LENGTH"] = 600 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = int(os.environ.get("MAX_UPLOAD_MB", "3072")) * 1024 * 1024   # one request can carry several large drawing PDFs (two P&P sets were ~640 MB together and hit the old 600 MB cap -> HTTP 413)
 _docs = {}
 
 def llm_from_req():
