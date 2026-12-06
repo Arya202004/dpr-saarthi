@@ -95,7 +95,7 @@ def cross_extent(ctx, dpr, supports):
         diff = [x for x in found if abs(x[0] - a) > 0.01 or abs(x[1] - b) > 0.01]
         if found and len(diff) == len(found) and not any(abs(x[0] - a) < .01 and abs(x[1] - b) < .01 for x in found) and cat in ("reports", "boq", "other"):
             x = diff[0]
-            add(ctx, "cross.extent", "Cross-document", "Major", f"Project extent differs: DPR km {a:g}–{b:g}, {s['name'][:40]} km {x[0]:g}–{x[1]:g}",
+            add(ctx, "cross.extent", "Cross-document", "Advisory" if (x[0] >= a - 0.01 and x[1] <= b + 0.01) else "Major", f"Project extent differs: DPR km {a:g}–{b:g}, {s['name'][:40]} km {x[0]:g}–{x[1]:g}",
                 f"“{s['name']}” declares a different project extent from the DPR.", [ev(dref[0], dref[1], dref[2], "dpr", value=f"{a:g}–{b:g}"), ev(s, x[2], x[4], "support", value=f"{x[0]:g}–{x[1]:g}")],
                 requirement={"text": "Supporting documents must cover the same project extent as the DPR", "source": "cross-document comparison", "status": "verified comparison"}, action="Align the extent / confirm which package the document relates to.", conf=0.7, tags=[cat])
         outs = []
@@ -219,7 +219,7 @@ def cross_geo(ctx, dpr, supports):
                 requirement={"text": "Distance between chainage markers should equal the chainage difference", "source": "geometry (deterministic recomputation)", "status": "verified calculation"}, action="Check the alignment file against the approved alignment; correct marker labels.", conf=0.6, tags=[cat])
         if dlen:
             df = max(dlen, key=lambda f: f["value"]); span = (m["end_m"] - m["start_m"]) / 1000
-            if not numclose(span, df["value"], 0.03):
+            if not numclose(span, df["value"], 0.03) and not re.search(r"less than|more than|greater than|exceed|up\s?to|below|above|threshold", df["quote"] or "", re.I):
                 dd = next(d for d in dpr)
                 add(ctx, "geo.length_vs_dpr", "Cross-document", "Major", f"Alignment file spans {span:.2f} km but the DPR states a project length of {df['value']:g} km",
                     f"Chainage markers in “{s['name']}” run from km {m['start_m'] / 1000:.3f} to {m['end_m'] / 1000:.3f}.", [ev(dd, df["page"], df["quote"], "dpr", value=df["value"]), ev(s, 1, s["pages"][0]["text"][:200], "support", value=f"{span:.3f} km")],

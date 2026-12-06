@@ -63,6 +63,17 @@ def dxf(path, seeded):
     tx(80, "BOX CULVERT AT CH. 203+520" if seeded else "BOX CULVERT AT CH. 203+450")
     a(0, "ENDSEC"); a(0, "EOF"); open(path, "w").write("\n".join(L))
 
+def make_dpr(path):
+    """Small synthetic DPR (no confidential material) so the benchmark runs from a clean checkout."""
+    import fitz
+    d = fitz.open()
+    pages = ["DETAILED PROJECT REPORT\nUpgradation of NH-999 (Design Chainage km 203+000 to km 204+815)\nBench project, State of Gujarat",
+             "1 INTRODUCTION\n1.1 Project Road\nThe project road runs from km 203+000 to km 204+815. Designed project road length is 1.815 km.\n1.2 Objectives\nStrengthening and widening to four lanes.",
+             "2 ENGINEERING SURVEYS AND INVESTIGATIONS\nDesign speed of 100 km/h is adopted. Pavement design life is 20 years."]
+    for t in pages:
+        pg = d.new_page(); pg.insert_text((72, 90), t, fontsize=11)
+    d.save(str(path))
+DPR = OUT / "bench_dpr.pdf"; make_dpr(DPR)
 res = collections.OrderedDict()
 def run_case(tag, seeded):
     boq(OUT / f"boq_{tag}.xlsx", seeded) ; items = sched(OUT / "schedule.xlsx", False); sched(OUT / f"register_{tag}.xlsx", seeded) if False else None
@@ -74,7 +85,7 @@ def run_case(tag, seeded):
     if seeded: keep += [("203+520", "Box culvert"), ("204+990", "Pipe culvert")]
     for n, (ch, t) in enumerate(keep, 1): ws.append([n, ch, t, 2.0])
     wb.save(wb_path); dxf(OUT / f"sheet_{tag}.dxf", seeded)
-    j = wait(c.post("/api/verify", headers=H, data={"profile": "baseline", "files": (open(ROOT / "testdata/target/nh753b_dpr.pdf", "rb"), "nh753b_dpr.pdf")}, content_type="multipart/form-data").json["job"]); r = j["result"]; rid = r["run_id"] if isinstance(r, dict) else r
+    j = wait(c.post("/api/verify", headers=H, data={"profile": "baseline", "files": (open(DPR, "rb"), "bench_dpr.pdf")}, content_type="multipart/form-data").json["job"]); r = j["result"]; rid = r["run_id"] if isinstance(r, dict) else r
     for cat, fp in [("schedules", OUT / "schedule.xlsx"), ("boq", OUT / f"boq_{tag}.xlsx"), ("other", wb_path), ("drawings", OUT / f"sheet_{tag}.dxf")]:
         e = wait(c.post(f"/api/runs/{rid}/support", headers=H, data={"category": cat, "files": (open(fp, "rb"), fp.name)}, content_type="multipart/form-data").json["job"])["error"]
         if e: print("support error", cat, e)

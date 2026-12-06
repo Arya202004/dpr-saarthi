@@ -39,6 +39,7 @@ def check_arithmetic(ctx):
                         # skip serial-number-like columns
                         if vals == list(range(1, len(vals) + 1)) or all(float(v).is_integer() and v <= len(rows) + 2 for v in vals) and j == 0: continue
                         s = sum(vals)
+                        if any(numclose(sum(vals[-k:]), tv, 0.0, 0.6) for k in range(2, len(vals) + 1)): continue  # total matches the rows just above it (page holds several tables)
                         if s <= 0 or not (0.5 <= tv / s <= 2.0): continue  # not a plain column total (mixed summary row) – avoid false alarms
                         if numclose(s, tv, 0.0, max(0.6, 0.002 * abs(tv))): continue
                         if tv != 0 and abs(s - tv) / abs(tv) < 0.0005: continue
@@ -155,7 +156,10 @@ def check_consistency(ctx):
         groups = []
         for d, f in lst:
             for g in groups:
-                if numclose(g[0][1]["value"], f["value"], 0.01): g.append((d, f)); break
+                gv = g[0][1]["value"]
+                scaled = key in ("project_cost", "civil_cost") and any(numclose(gv * k, f["value"], 0.01) or numclose(gv, f["value"] * k, 0.01) for k in (10, 100, 1e3, 1e5, 1e7))  # Rs vs lakh vs crore
+                scope = key == "project_length" and any(re.search(r"district|lies within|portion|of which|package|section", x[1].get("quote") or "", re.I) for x in (g[0], (d, f)))
+                if numclose(gv, f["value"], 0.01) or scaled or scope: g.append((d, f)); break
             else: groups.append([(d, f)])
         if len(groups) < 2: continue
         groups.sort(key=lambda g: -len(g))
@@ -177,12 +181,13 @@ def check_contamination(ctx):
         for p in d["pages"]:
             t = flat(p.get("body", p["text"]))
             for m in NH.finditer(t):
+                if t[max(0, m.start() - 3):m.start()].rstrip().endswith("/") or re.match(r"\.\d", t[m.end():m.end() + 2]): continue  # circular refs "RW/NH-23", table values "NH 10.0"
                 nh[m.group(1)] += 1; ctxs[m.group(1)].append((p["n"], t[max(0, m.start() - 70):m.end() + 70]))
         if nh and nh.most_common(1)[0][1] >= 8:
             dom = nh.most_common(1)[0][0]
             for k, n in nh.items():
                 if k == dom or n > 3: continue
-                real = [c for c in ctxs[k] if not re.search(r"junction|intersect|cross|connect|joins|meets|link|bypass|merge|terminat|starts|ends|NH-?\d+\s*\(", c[1], re.I)]
+                real = [c for c in ctxs[k] if not re.search(r"junction|intersect|cross|connect|joins|meets|link|bypass|merge|terminat|starts|ends|spur|diver|\bVR\b|\bODR\b|\bMDR\b|via\b|route|NH-?\d+\s*\(", c[1], re.I)]
                 if real:
                     pg, q = real[0]
                     add(ctx, "contamination.nh", "Consistency", "Major", f"Reference to NH-{k} in a document about NH-{dom}",

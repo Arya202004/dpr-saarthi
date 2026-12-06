@@ -111,6 +111,8 @@ def check_rules(ctx):
     for d, f in _tfacts(ctx): tf[f["key"]].append((d, f))
     for r in prof["rules"]:
         if r.get("status") != "approved" or r["kind"] != "numeric" or not r.get("key"): continue
+        _lx = LEXMAP.get(r["key"]); _lu = (_lx[2] if _lx and len(_lx) > 2 else "").strip().lower()
+        if r.get("unit") and _lu and r["unit"].strip().lower() != _lu: continue  # garbled rule: unit does not match the parameter
         for d, f in tf.get(r["key"], []):
             ok = {">=": f["value"] >= r["value"] - 1e-9, "<=": f["value"] <= r["value"] + 1e-9, "==": numclose(f["value"], r["value"], 0.01)}[r["op"]]
             if not ok:
@@ -182,7 +184,7 @@ def check_formulae(ctx):
                 break
 
 def check_irc_library(ctx):
-    """Cross-check cited IRC editions against the public-mirror catalogue (law.resource.org). Advisory only: the mirror is not an official source."""
+    """Cross-check cited IRC editions against the public-mirror catalogue. Advisory only: the mirror is not an official source."""
     import json, pathlib
     lib = json.loads((pathlib.Path(__file__).resolve().parent.parent / "data" / "irc_editions.json").read_text())
     for pk in ctx.profile.get("_library") or []:
@@ -202,12 +204,12 @@ def check_irc_library(ctx):
                 add(ctx, "code.superseded", "Compliance", "Advisory", f"{c['code']}:{ed} – later edition {max(ys)} exists in the IRC catalogue",
                     f"{ent['t']}. The submission cites the {ed} edition; the catalogue lists {', '.join(map(str, ys))}. Confirm the edition applicable on the DPR date / in the NHAI instructions.",
                     [ev(d, c["page"], c["quote"], "target")],
-                    requirement={"text": f"{c['code']} editions: {', '.join(map(str, ys))}", "source": "law.resource.org IRC manifest", "status": "public-mirror (unverified against official IRC)"},
+                    requirement={"text": f"{c['code']} editions: {', '.join(map(str, ys))}", "source": "public IRC publications index", "status": "public-mirror (unverified against official IRC)"},
                     action="Confirm the applicable edition and, if superseded, re-check the dependent design values.", conf=0.6)
             elif ed not in ys:
                 add(ctx, "code.unknown_edition", "Compliance", "Advisory", f"{c['code']}:{ed} – edition not in IRC catalogue",
                     f"Catalogue editions for {c['code']}: {', '.join(map(str, ys))}. Possible typo in the year.", [ev(d, c["page"], c["quote"], "target")],
-                    requirement={"text": ent["t"], "source": "law.resource.org IRC manifest", "status": "public-mirror (unverified against official IRC)"}, action="Verify the code number and year.", conf=0.5)
+                    requirement={"text": ent["t"], "source": "public IRC publications index", "status": "public-mirror (unverified against official IRC)"}, action="Verify the code number and year.", conf=0.5)
 
 def check_library(ctx):
     """Enforce officer-supplied standards packs (Standards Library). Basis = the officer's own document, tagged as such."""

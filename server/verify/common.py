@@ -3,6 +3,16 @@ from ..intel.textutil import sim, norm_tokens
 
 _ctr = itertools.count(1)
 STATUS = "For officer review"
+_RANK = {"Critical": 0, "Major": 1, "Minor": 2, "Advisory": 3}
+# Calibration: ceilings for checks that compare against a *reference project* (not an official clause) or whose signal is heuristic.
+SEV_CEIL_EXACT = {"table.values": "Advisory", "table.missing": "Advisory", "structure.missing_chapter": "Minor", "chainage.extent_conflict": "Minor", "chainage.outside_extent": "Minor",
+                  "cross.chainage_outside": "Minor", "chainage.gap_overlap": "Minor", "xlsx.external": "Minor", "visual.hidden_text": "Minor", "visual.unreadable": "Minor",
+                  "consistency.project_length": "Minor", "consistency.civil_cost": "Minor", "consistency.project_cost": "Minor", "geo.length_vs_dpr": "Minor", "register.count": "Minor", "contamination.nh": "Minor", "chainage.length_mismatch": "Minor", "drawing.not_in_schedule": "Minor", "cross.fact.design_speed": "Advisory"}
+SEV_CEIL_PREFIX = (("rule.", "Advisory"), ("param.", "Advisory"))
+def _ceil(check):
+    if check in SEV_CEIL_EXACT: return SEV_CEIL_EXACT[check]
+    if check == "param.not_stated": return None
+    return next((v for k, v in SEV_CEIL_PREFIX if check.startswith(k)), None)
 
 class Ctx:
     """Everything a check needs: profile (benchmark), target documents and their derived intel."""
@@ -37,6 +47,10 @@ def add(ctx, check, category, severity, title, desc, evidence, requirement=None,
     f = {"id": f"F{next(_ctr):04d}", "check": check, "category": category, "severity": severity, "title": title, "description": desc, "evidence": evidence,
          "requirement": requirement or {"text": "IRC / MoRTH-based standards baseline (built-in)", "source": "baseline-profile", "status": "from baseline"},
          "action": action, "confidence": conf, "status": STATUS, "tags": tags or []}
+    c = _ceil(check)
+    if c and _RANK[f["severity"]] < _RANK[c]:
+        f["severity"] = c; f["tags"] = (f.get("tags") or []) + ["calibrated"]
+        f["description"] += " (Severity capped: this check compares against a reference project or is heuristic; officer to confirm applicability.)"
     ov = (ctx.profile.get("severity_overrides") or {}).get(check)
     if ov: f["severity"] = ov
     ctx.findings.append(f)
