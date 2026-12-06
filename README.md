@@ -1,4 +1,13 @@
-﻿# DPR Saarthi
+﻿---
+title: DPR Saarthi
+emoji: 🛣️
+colorFrom: orange
+colorTo: green
+sdk: docker
+app_port: 7860
+pinned: false
+---
+# DPR Saarthi
 
 AI-assisted review of Detailed Project Reports (DPRs) for the NHAI Innovation Hackathon 8.0.
 
@@ -29,3 +38,4 @@ Health check: `GET /api/health`. Optional: install the Tesseract binary for OCR 
 
 ## Data policy
 No NHAI sample documents are in this repository. Never commit `gemini_key.txt` or `.env`.
+

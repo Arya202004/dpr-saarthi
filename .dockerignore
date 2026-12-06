@@ -1,0 +1,10 @@
+store/
+store_*/
+__pycache__/
+*.pyc
+*.zip
+gemini_key.txt
+.env
+testdata/
+.git/
+tests/

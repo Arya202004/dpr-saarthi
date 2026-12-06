@@ -11,6 +11,7 @@ def _num(c):
     c = (c or "").replace(",", "").replace(" ", "")
     return float(c.strip("()")) if NUMRE.match(c) and c.strip("()") not in ("", "-") else None
 
+SUBROW = re.compile(r"\b(sub[\s\-]*total|total|cum|gst|cess|contingenc|tax|say|rounded|abstract)\b", re.I)
 COSTCTX = re.compile(r"cost|estimate|boq|bill|quantit|abstract|amount|rupees|crore|lakh|rate", re.I)
 
 def check_arithmetic(ctx):
@@ -41,12 +42,19 @@ def check_arithmetic(ctx):
                         if s <= 0 or not (0.5 <= tv / s <= 2.0): continue  # not a plain column total (mixed summary row) – avoid false alarms
                         if numclose(s, tv, 0.0, max(0.6, 0.002 * abs(tv))): continue
                         if tv != 0 and abs(s - tv) / abs(tv) < 0.0005: continue
-                        sev = "Critical" if money and abs(s - tv) / max(1, abs(tv)) > 0.001 else "Major"
+                        # Guards against subtotal structure: the 'sum' often double-counts a subtotal, GST/cess/contingency line or cumulative row.
+                        if numclose(s, 2 * tv, 0.005, 1) or any(numclose(v, tv, 0.0005, 0.5) for v in vals): continue
+                        blk_lbl = " ".join(next((c for c in r if c and _num(c) is None), "") for r in block)
+                        sub_rows = bool(SUBROW.search(blk_lbl))
+                        diff = abs(s - tv); explained = any(numclose(diff, v, 0.002, 0.6) for v in vals)
+                        if sub_rows or explained or numclose(s, tv / 2, 0.005, 1) or diff <= 1.0: sev = "Advisory"
+                        elif money and t.get("method") == "ruled" and len(vals) >= 3 and abs(s - tv) / max(1, abs(tv)) > 0.001: sev = "Critical"
+                        else: sev = "Major"
                         add(ctx, "arith.column_total", "Arithmetic", sev, f"Column total does not equal sum of items (p. {p.get('label') or p['n']})",
                             f"{rows[ti][0] if rows[ti][0] else 'Total'}: stated {tv:,.2f}; recomputed sum of {len(vals)} rows = {s:,.2f} (difference {tv - s:+,.2f}).",
                             [ev(d, p["n"], " | ".join(rows[ti]), "target", value=tv, table=t.get("caption")), ev(d, p["n"], f"Recomputed sum = {s:,.2f}", "other", value=round(s, 2))],
                             requirement={"text": "Arithmetic integrity of stated totals", "source": "deterministic recomputation", "status": "verified calculation"},
-                            action="Correct the total or the line items and re-issue the table; check that dependent summaries use the corrected figure.", conf=0.85 if t.get("method") == "ruled" else 0.7)
+                            action="Correct the total or the line items and re-issue the table; check that dependent summaries use the corrected figure." + (" The table contains subtotal/tax/cumulative rows or the gap equals one line item, so the stated total may follow a different structure - confirm before treating as an error." if sev == "Advisory" else ""), conf=(0.85 if t.get("method") == "ruled" else 0.7) if sev != "Advisory" else 0.35)
                         break
                     start = ti + 1
                 # S.No continuity

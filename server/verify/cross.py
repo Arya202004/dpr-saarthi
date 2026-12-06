@@ -26,6 +26,30 @@ SOFT_KEYS = {"carriageway_width", "service_road_width", "subgrade_cbr", "growth_
 CAT_KEYS = {"boq": {"project_cost", "civil_cost", "project_length", "cost_per_km"}, "drawings": set(), "alignment": {"project_length"}}
 CRIT_KEYS = {"project_cost", "civil_cost", "project_length", "lanes"}
 
+NHRE = re.compile(r"(?<![A-Za-z])N\.?\s?H\.?[\s\-]*(\d{1,3}\s?[A-Z]?)(?![A-Za-z0-9])")
+SCOPERE = re.compile(r"district|lies within|portion|of which|package|state|section", re.I)
+def _identity(doc):
+    c = collections.Counter()
+    for pg in doc["pages"][:6]:
+        for m in NHRE.findall(pg.get("text", "") or ""): c[m.replace(" ", "").upper()] += 1
+    return c.most_common(1)[0][0] if c else None
+
+def cross_identity(ctx, dpr, supports):
+    """One finding per supporting document that names a different NH than the DPR; returns the supports that may be compared."""
+    ids = [(d, _identity(d)) for d in dpr]; ids = [(d, i) for d, i in ids if i]
+    if not ids: return supports
+    dd, di = ids[0]; ok = []
+    for s, cat in supports:
+        si = _identity(s)
+        if si and si != di:
+            pg = next((n for n, p in enumerate(s["pages"][:6], 1) if re.search(r"N\.?\s?H\.?[\s\-]*" + re.escape(si), p.get("text", "") or "", re.I)), 1)
+            add(ctx, "cross.project_identity", "Cross-document", "Critical", f"Different project: DPR is NH-{di}, “{s['name']}” is NH-{si}",
+                f"The first pages of the DPR refer to NH-{di} while this {CAT[cat][1].lower()} document refers to NH-{si}. Cross-document value comparisons with it were suppressed.",
+                [ev(dd, 1, "", "dpr"), ev(s, pg, "", "support")], requirement={"text": "Documents submitted together must pertain to the same project", "source": "cross-document comparison", "status": "verified comparison"},
+                action="Confirm the correct documents were uploaded; replace the wrong DPR or supporting file.", conf=0.8, tags=[cat])
+        else: ok.append((s, cat))
+    return ok
+
 def _top(facts):
     c = collections.Counter(round(f["value"], 3) for f in facts)
     v = c.most_common(1)[0][0]; return v, next(f for f in facts if round(f["value"], 3) == v)
@@ -48,11 +72,12 @@ def cross_facts(ctx, dpr, supports, matrix):
             ok = any(numclose(sv, x, 0.01) or numclose(sv * 100, x, 0.01) or numclose(sv, x * 100, 0.01) for x in dvals) or any(numclose(f["value"], dv, 0.01) for f in sf)
             row["support"][s["id"]] = {"value": sv, "page": sfact["page"], "plabel": sfact.get("plabel"), "match": ok, "doc": s["name"], "category": cat}
             if not ok:
-                add(ctx, "cross.fact." + key, "Cross-document", "Critical" if key in CRIT_KEYS else ("Advisory" if key in SOFT_KEYS else "Major"), f"{LEXMAP[key][0]}: DPR states {dv:g}, {CAT[cat][1].lower()} state {sv:g}",
+                scope_amb = key in ("project_length", "project_cost", "civil_cost") and bool(SCOPERE.search(sfact.get("quote") or ""))
+                add(ctx, "cross.fact." + key, "Cross-document", "Advisory" if scope_amb else ("Critical" if key in CRIT_KEYS else ("Advisory" if key in SOFT_KEYS else "Major")), f"{LEXMAP[key][0]}: DPR states {dv:g}, {CAT[cat][1].lower()} state {sv:g}",
                     f"The DPR (p. {dfact.get('plabel') or dfact['page']}) gives {LEXMAP[key][0]} = {dv:g}; “{s['name']}” (p. {sfact.get('plabel') or sfact['page']}) gives {sv:g}.",
                     [ev(dd, dfact["page"], dfact["quote"], "dpr", value=dv), ev(s, sfact["page"], sfact["quote"], "support", value=sv)],
                     requirement={"text": "A project parameter stated in the DPR must agree with the supporting document it is derived from", "source": "cross-document comparison", "status": "verified comparison"},
-                    action="Identify which document is current; correct the other and re-issue both with a consistent value.", conf=0.4 if key in SOFT_KEYS else 0.65, tags=[cat])
+                    action="Identify which document is current; correct the other and re-issue both with a consistent value.", conf=0.4 if (key in SOFT_KEYS or scope_amb) else 0.65, tags=[cat])
         if row["support"]: matrix.append(row)
 
 def cross_extent(ctx, dpr, supports):
@@ -346,6 +371,8 @@ def cross_validate(run, profile, progress=None):
     P("cross", 0.55, "Cross-validating parameters, extents and registers")
     ctx = Ctx(profile, dpr + [s for s, _ in supports], intel)
     matrix = []; sched_info = {}
+    try: supports = cross_identity(ctx, dpr, supports)
+    except Exception as e: print("identity check failed", e)
     for fn in (lambda c: cross_facts(c, dpr, supports, matrix), lambda c: cross_extent(c, dpr, supports), lambda c: cross_cost(c, dpr, supports), lambda c: cross_coverage(c, dpr, supports), lambda c: cross_drawings(c, dpr, supports), lambda c: cross_dimensions(c, dpr, supports), lambda c: cross_geo(c, dpr, supports), lambda c: cross_schedule(c, dpr, supports, sched_info), I.check_register):
         try: fn(ctx)
         except Exception as e: print("cross check failed", e)
