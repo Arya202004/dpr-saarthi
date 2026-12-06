@@ -344,7 +344,12 @@ def run_report(rid):
     if g.enabled:
         try:
             from .llm import gemini as G
-            R["ai_summary"] = G.llm_exec_summary(g, R["facts_text"])
+            box = {}
+            def _sum():
+                try: box["v"] = G.llm_exec_summary(g, R["facts_text"])
+                except Exception: pass
+            t = threading.Thread(target=_sum, daemon=True); t.start(); t.join(float(os.environ.get("REPORT_AI_TIMEOUT", "8")))   # never let a slow Gemini call block the report
+            R["ai_summary"] = box.get("v")
         except Exception: pass
     return jsonify(R)
 
