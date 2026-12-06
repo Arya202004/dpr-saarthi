@@ -54,7 +54,7 @@ def act(run, stage_idx, action, role, name, comment):
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     sm = summary(run)
     if action == "approve":
-        if role != S["final_role"]: raise ValueError(f"Only {S['final_role']} can approve this stage; others may recommend (add a note)")
+        if role != S["final_role"] and stage_idx != 0: raise ValueError(f"Only {S['final_role']} can approve this stage; others may recommend (add a note)")
         if sm["undecided_critical"]: raise ValueError(f"{sm['undecided_critical']} Critical observation(s) still need an officer decision (confirm or dismiss) before approval")
     if action in ("return", "reject") and not comment.strip(): raise ValueError("A comment is required to return or reject")
     entry = {"at": now, "stage": S["id"], "stage_name": S["name"], "role": role, "actor": name.strip(), "action": action, "comment": comment.strip(),
