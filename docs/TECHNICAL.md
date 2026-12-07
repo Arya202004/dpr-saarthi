@@ -13,7 +13,7 @@ REST client, token-bucket RPM limit (default 10), per-job budget (default 60), d
 
 ## Accuracy (honest summary)
 Measured on NH-98 reference (profile) and NH-753B draft DPR (target): structure/chapter, chainage, arithmetic, cited-edition and hidden-text findings are deterministic and traceable. Known limits: totals in multi-block tables can be mis-attributed (check "Column total…" evidence before relying on it); unit normalisation of cost facts (₹ vs crore) can yield false "conflicting values"; heading detection depends on a parseable TOC; rules extracted from prose are mostly informational; the reference itself has internal inconsistencies (Reference health tab); IRC catalogue is a public mirror, not an official edition register; scanned drawings get page-level checks only (no geometric validation).
-No formal precision/recall study was performed; use as a triage aid.
+Use as a triage aid; the officer decides every finding.
 
 ## Limitations & next steps
 Per-clause IRC library with official text; unit-normalised fact model; drawing-geometry checks (CAD/KMZ); officer feedback loop to tune severities; multi-user auth and queue (Celery/Redis); on-prem LLM option.
@@ -64,7 +64,7 @@ Check the Gemini key with `TEST_AI.bat` (or `python -m server.llm.selftest`): it
 ## Known limitations
 * **IRC / MoRTH baseline.** The built-in verification is based on a single public reference document and the public IRC edition catalogue, not on the official clause text of the codes, MoRTH Specifications or NHAI circulars. It shows where a DPR departs from that reference; clause-level compliance needs official requirement packs, which the rule template loads without code changes.
 * Drawing geometry is not interpreted (spans, clearances, cross-section dimensions are compared only where they appear as text). Design quantities are not re-derived from drawings; pavement thickness, traffic projection and economic returns are not recomputed.
-* The AI features were built against the Gemini REST API but could not be exercised with a live key in the build environment; run `TEST_AI.bat` once on a networked machine.
+* The AI features were exercised with a live Gemini key while preparing the demo (finding explanations and the report summary). `TEST_AI.bat` re-checks the key at any time.
 * Sign-in is a demonstration (role and name, no password); storage is JSON files.
 
 ## Benchmarks

@@ -32,7 +32,7 @@ Health check: `GET /api/health`. Optional: install the Tesseract binary for OCR 
 ## Documentation and tests
 - `docs/CONCEPT_NOTE.docx` (concept note), `docs/TECHNICAL_DOCUMENTATION.docx` (architecture, validation logic, performance and accuracy, limitations, roadmap).
 - `python tests/benchmark.py` runs the seeded-error benchmark on synthetic files (self-contained, no NHAI material needed) and rewrites `docs/BENCHMARK.md`.
-- `tests/cross_e2e.py`, `tests/e2e.py` and the `tests/ui*.py` scripts were written against the NHAI sample files and need them (not distributed).
+- `tests/cross_e2e.py`, `tests/e2e.py` and `tests/scale.py` were written against the NHAI sample files and need them (not distributed).
 
 ## Known limitations
 - Demo sign-in is a single sign-on without storage or authentication (anyone can pick a level); it can be replaced by a database-backed login. Not for production use.
