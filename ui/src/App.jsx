@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { getLang, setLang } from "./i18n";
+import AlignmentMap from "./AlignmentMap";
 import { LuLink2, LuTable2, LuShieldCheck, LuUpload, LuLayers, LuScanSearch, LuFileCheck2, LuSettings, LuSparkles, LuBookOpen, LuDownload, LuCheck, LuX, LuTriangleAlert, LuCpu, LuEye, LuHouse, LuHistory, LuLibrary, LuInfo, LuArrowLeft, LuMessageCircleQuestion, LuActivity, LuBell, LuLogOut, LuUserRound, LuBadgeCheck, LuCircleAlert, LuCircleCheck, LuCircleX, LuClock3 } from "react-icons/lu";
 
 const ls = (k, d = "") => { try { return localStorage.getItem(k) ?? d } catch { return d } };
@@ -56,6 +57,11 @@ async function pollJob(id, onTick) { for (;;) { const j = await api.get("/api/jo
 function Home({ openRun }) {
   const [files, setFiles] = useState([]); const [sch, setSch] = useState([]); const [job, setJob] = useState(null); const [kind, setKind] = useState("verify"); const [err, setErr] = useState("");
   const busy = job && !job.done;
+  const demo = async () => {
+    setErr(""); setJob({ stage: "queued", pct: 0, log: [], done: false });
+    try { setKind("verify"); const r = await api.post("/api/demo", {}); if (r.error) throw new Error(r.error); const j = await pollJob(r.job, setJob); if (j.error) throw new Error(j.error); openRun(j.result.run_id) }
+    catch (e) { setErr(String(e.message || e)); setJob(null) }
+  };
   const go = async () => {
     setErr(""); setJob({ stage: "queued", pct: 0, log: [], done: false });
     try {
@@ -78,6 +84,7 @@ function Home({ openRun }) {
           {sch.map((f, i) => <span key={i} className="tag" style={{ display: "inline-flex", gap: 6, margin: "10px 6px 0 0" }}>{f.name}<span style={{ cursor: "pointer" }} onClick={() => setSch(sch.filter((_, j) => j !== i))}><LuX /></span></span>)}</div></div>
       <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 14, flexWrap: "wrap" }}>
         <button className="btn" disabled={!files.length} onClick={go}><LuScanSearch /> Analyse DPR</button>
+        <button className="btn ghost" onClick={demo}><LuSparkles /> Try a sample DPR</button>
         <span className="tiny muted"><LuShieldCheck /> Both documents are verified against the IRC / MoRTH standards baseline and checked for correctness, consistency and completeness</span></div>
       <div className="tiny muted" style={{ marginTop: 10 }}>The technical schedules are the anchor: drawings, reports, BOQ and alignment data are added next, in Review Library, and cross-validated against them.</div></div>}
     {busy && <Pipeline job={job} kind={kind} />}
@@ -414,8 +421,8 @@ function Review({ runId, onBack, goSupport, reverify, tplOpen }) {
       <Verdict run={run} hide={hidePrompt} setHide={v => { localStorage.setItem("tpl_" + runId, v ? "1" : "0"); setHidePrompt(v) }} goStandards={() => setTpl(true)} reverify={reverify} />
       {tpl && <div ref={tplRef} className="card" style={{ marginBottom: 14, borderLeft: "6px solid var(--saf)" }}><div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}><LuBookOpen style={{ fontSize: 26 }} /><div style={{ flex: 1, minWidth: 260 }}><h3 style={{ margin: 0 }}>Verify against other IRC / MoRTH documents <span className="muted tiny">optional</span></h3><div className="tiny muted">Download the rule template, fill in the requirements from your IRC / MoRTH document, upload it below, then re-verify this DPR.</div></div><button className="btn sm" onClick={reverify}>Re-verify DPR now</button><button className="btn ghost sm" onClick={() => setTpl(false)}>Close</button></div><div style={{ marginTop: 12 }}><Library embedded /></div></div>}
       <FlowSteps run={run} setView={setView} view={view} goSupport={goSupport} />
-      <div className="tabs" style={{ marginTop: 18 }}>{[["dpr", "IRC / MoRTH verification"], ["register", "Evidence register"], ["extract", "Extracted data"], ["approval", "Summary & approval"]].map(([k, l]) => <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}{k === "cross" && run.cross ? ` (${run.cross.n_cross + run.cross.n_supporting})` : ""}</button>)}</div>
-      {view === "register" && <Register run={run} openFinding={pickF} />}{view === "extract" && <Extracted run={run} />}{view === "approval" && <Approval run={run} openFinding={pickF} />}
+      <div className="tabs" style={{ marginTop: 18 }}>{[["dpr", "IRC / MoRTH verification"], ["register", "Evidence register"], ["extract", "Extracted data"], ...((run.support || []).some(s => /\.(kmz|kml)$/i.test(s.name || "")) ? [["map", "Alignment map"]] : []), ["approval", "Summary & approval"]].map(([k, l]) => <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}{k === "cross" && run.cross ? ` (${run.cross.n_cross + run.cross.n_supporting})` : ""}</button>)}</div>
+      {view === "register" && <Register run={run} openFinding={pickF} />}{view === "extract" && <Extracted run={run} />}{view === "map" && <AlignmentMap run={run} openFinding={pickF} />}{view === "approval" && <Approval run={run} openFinding={pickF} />}
       {view === "dpr" && <><div className="card filters">
         <div className="frow"><span className="flabel">Severity</span><div className="fchips">{["All", ...SEV].map(k => <button key={k} className={"fchip" + (sev === k ? " on" : "")} onClick={() => setSev(k)}>{k}<b>{baseF.filter(f => (cat === "All" || f.category === cat) && (k === "All" || f.severity === k)).length}</b></button>)}</div></div>
         <div className="frow"><span className="flabel">Category</span><div className="fchips">{cats.map(k => <button key={k} className={"fchip" + (cat === k ? " on" : "")} onClick={() => setCat(k)}>{k}<b>{baseF.filter(f => (sev === "All" || f.severity === sev) && (k === "All" || f.category === k)).length}</b></button>)}</div></div>

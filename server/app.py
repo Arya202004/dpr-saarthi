@@ -147,6 +147,32 @@ def verify_create():
     j = jobs.start("verify", work)
     return {"job": j["id"]}
 
+@app.post("/api/demo")
+def demo_create():
+    """One-click sample: a fictional DPR + schedule + alignment KMZ, run through the normal pipeline (additive; uses no user data)."""
+    D = pathlib.Path(__file__).resolve().parent / "demo"
+    if not (D / "demo_dpr.pdf").exists(): return {"error": "Demo files are not installed on this server."}, 404
+    def stage(name):
+        tmp = config.STORE / "uploads" / "_tmp"; tmp.mkdir(parents=True, exist_ok=True)
+        t = tmp / f"{os.getpid()}_{name}"; shutil.copy(D / name, t); fid = file_id(t)
+        d = config.STORE / "uploads" / fid; d.mkdir(parents=True, exist_ok=True); dest = d / name; shutil.move(t, dest); return dest
+    ensure_baseline(); prof = load_profile(ensure_baseline()); llm = llm_from_req(); oid = (me()[0] or {}).get("id")
+    dpr, sch, kmz = stage("demo_dpr.pdf"), stage("demo_schedule.xlsx"), stage("demo_alignment.kmz")
+    def work(prog):
+        rid = verify(prof, [dpr], llm=llm, progress=lambda st, p, m="": prog(st, p * 0.6, m), names={str(dpr): "Demo DPR - Four-laning of Demo Corridor (sample).pdf"})["id"]
+        try:
+            added = _ingest_support([("Demo technical schedule.xlsx", sch)], "schedules", lambda st, p, m="": prog("sched", 0.6 + 0.1 * p, m), 0.0, 1.0)
+            added += _ingest_support([("Demo alignment.kmz", kmz)], "alignment", lambda st, p, m="": prog("sched", 0.7 + 0.05 * p, m), 0.0, 1.0)
+            with _RUN_LOCKS[rid]:
+                run = load_run(rid); run["support"] = added; config.write_atomic(config.STORE / "runs" / f"{rid}.json", json.dumps(run))
+                from .verify.cross import cross_validate
+                run = cross_validate(run, prof, lambda st, p, m="": prog("sched", 0.75 + 0.25 * p, m)); run["cross_stale"] = False
+                config.write_atomic(config.STORE / "runs" / f"{rid}.json", json.dumps(run, default=float))
+        except Exception as e:
+            prog("sched", 1.0, "Demo supporting files could not be processed: " + str(e)[:120])
+        _after_verify(rid, oid); return {"run_id": rid}
+    return {"job": jobs.start("verify", work)["id"]}
+
 @app.get("/api/jobs/<jid>")
 def job(jid):
     J = jobs.JOBS.get(jid) or abort(404)
@@ -423,6 +449,9 @@ def lib_patch(pid):
 
 @app.delete("/api/library/<pid>")
 def lib_delete(pid): library.delete(pid); return {"ok": True}
+
+from . import alignment as _alignment
+_alignment.register(app, load_run)          # alignment map data + KMZ export (additive routes)
 
 @app.get("/", defaults={"path": ""})
 @app.get("/<path:path>")
