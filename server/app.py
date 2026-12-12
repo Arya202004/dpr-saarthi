@@ -451,7 +451,7 @@ def lib_patch(pid):
 def lib_delete(pid): library.delete(pid); return {"ok": True}
 
 from . import alignment as _alignment
-_alignment.register(app, load_run)
+# alignment map / KMZ export routes withdrawn from this deployment (module kept for the structures register)
 from . import registry as _registry
 _registry.register(app, load_run, _extractions)         # structures register + quality panel (additive, read-only)          # alignment map data + KMZ export (additive routes)
 
