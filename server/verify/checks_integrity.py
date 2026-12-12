@@ -171,6 +171,27 @@ def check_consistency(ctx):
             requirement={"text": "Single source of truth for a project parameter", "source": "internal consistency", "status": "verified comparison"},
             action="Reconcile the values across chapters/documents and cite one source.", conf=0.55)
 
+# Parameters that should normally have one adopted value, but can legitimately differ by terrain, reach or element.
+# Flagged only when exactly two values are in play, as Minor / low confidence, with the officer asked to confirm the context.
+PARAM_RANGES = {"design_speed": (20, 140), "carriageway_width": (3, 20), "design_life": (8, 35), "subgrade_cbr": (1, 40)}
+def check_param_conflicts(ctx):
+    allf = collections.defaultdict(list)
+    for d in ctx.docs:
+        for f in ctx.intel[d["id"]]["facts"]:
+            r = PARAM_RANGES.get(f["key"])
+            if r and r[0] <= f["value"] <= r[1]: allf[f["key"]].append((d, f))
+    for key, lst in allf.items():
+        vals = sorted({round(f["value"], 3) for _, f in lst})
+        if len(vals) != 2: continue
+        A = next((x for x in lst if round(x[1]["value"], 3) == vals[0]), None); B = next((x for x in lst if round(x[1]["value"], 3) == vals[1]), None)
+        if not (A and B) or (A[0]["id"] == B[0]["id"] and A[1]["page"] == B[1]["page"] and A[1]["quote"] == B[1]["quote"]): continue
+        lab = LEXMAP[key][0]
+        add(ctx, "consistency." + key, "Consistency", "Minor", f"{lab}: two different values ({vals[0]:g} vs {vals[1]:g})",
+            f"{lab} is stated as {A[1]['value']:g} ({A[0]['name']} p. {A[1]['plabel'] or A[1]['page']}) and as {B[1]['value']:g} ({B[0]['name']} p. {B[1]['plabel'] or B[1]['page']}). It may legitimately differ by terrain, reach or element; officer to confirm which applies.",
+            [ev(A[0], A[1]["page"], A[1]["quote"], "target", value=A[1]["value"]), ev(B[0], B[1]["page"], B[1]["quote"], "target", value=B[1]["value"])],
+            requirement={"text": "A design parameter should be stated consistently, or its scope of application made explicit", "source": "internal consistency", "status": "verified comparison"},
+            action="Confirm the intended value, or state the section / element each value applies to.", conf=0.45)
+
 STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra",
           "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Orissa", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Jammu", "Kashmir", "Ladakh"]
 NH = re.compile(r"\bNH[\s\-]*(\d{1,3}[A-Z]?)\b")
@@ -437,4 +458,4 @@ def check_missing_info(ctx):
                 "Text such as TBD / TBC / 'to be finalised' indicates information still pending in the submission.", [ev(d, pn, q, "target")],
                 requirement={"text": "A submitted DPR should not contain pending items", "source": "completeness check", "status": "verified comparison"}, action="Replace pending items with final information or list them as conditions.", conf=0.55)
 
-ALL = [check_arithmetic, check_chainage, check_consistency, check_contamination, check_placeholders, check_numwords, check_xrefs, check_duplicates, check_visual, check_dates, check_office, check_register, check_curves, check_missing_info]
+ALL = [check_arithmetic, check_chainage, check_consistency, check_param_conflicts, check_contamination, check_placeholders, check_numwords, check_xrefs, check_duplicates, check_visual, check_dates, check_office, check_register, check_curves, check_missing_info]

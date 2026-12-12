@@ -49,11 +49,11 @@ def build_structures(run, extractions):
 
 # Known defects planted in the bundled sample DPR (server/demo). Used only to benchmark the sample run.
 _PLANTED = [
-    ("Design speed: 100 km/h in the summary vs 80 km/h in Chapter 3", r"conflicting.*design speed|design speed.*conflicting"),
+    ("Design speed: 100 km/h in the summary vs 80 km/h in Chapter 3", r"design speed[^:]*: two different values"),
     ("Project length: 12.000 km stated vs 11.200 km by chainage", r"project extent|different chainages"),
-    ("Carriageway width: 7.5 m in the summary vs 7.0 m in Chapter 3", r"conflicting.*carriageway|carriageway.*conflicting"),
-    ("Design life: 20 years in the summary vs 15 years for traffic", r"conflicting.*design life|design life.*conflicting"),
-    ("Subgrade CBR: 8 % adopted vs 6 % in test results", r"conflicting.*\bcbr\b|\bcbr\b.*conflicting"),
+    ("Carriageway width: 7.5 m in the summary vs 7.0 m in Chapter 3", r"carriageway[^:]*: two different values"),
+    ("Design life: 20 years in the summary vs 15 years for traffic", r"design life[^:]*: two different values"),
+    ("Subgrade CBR: 8 % adopted vs 6 % in test results", r"\bcbr\b[^:]*: two different values"),
     ("Minor bridge chainage: 15+600 in the DPR vs 15+400 in the schedule", "@differs"),
     ("Box culvert at 20+300 in the schedule but not in the DPR", "@partial"),
     ("Civil cost: Rs 185 crore stated vs Rs 34 crore total", r"civil construction cost|conflicting values"),
